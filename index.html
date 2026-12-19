@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Mimi IPTV · tráiler</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
+  #p{position:absolute;left:0;top:0;width:100%;height:100%;border:0}
+</style>
+</head>
+<body>
+<!-- Página puente de Mimi IPTV (https://github.com/Daarry/mimi-iptv).
+     Mimi se abre en la tele como fichero local y YouTube no deja incrustar sus vídeos ahí
+     (error 153). Esta página, con dirección web propia, incrusta el reproductor oficial de
+     YouTube y Mimi la muestra dentro de un marco. Solo admite ?v=<id de YouTube>.
+     ES5: la tele usa Chrome 53. -->
+<div id="p"></div>
+<script>
+(function () {
+  var m = /[?&]v=([\w-]{6,20})(?:&|$)/.exec(location.search), v = m && m[1], pl = null;
+  function manda(o) { try { parent.postMessage(JSON.stringify(o), '*'); } catch (e) {} }
+  window.onYouTubeIframeAPIReady = function () {
+    pl = new YT.Player('p', { videoId: v, width: '100%', height: '100%',
+      playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, fs: 0, disablekb: 1, origin: location.origin },
+      events: {
+        onReady: function (e) { e.target.playVideo(); manda({ ev: 'listo' }); },
+        onStateChange: function (e) { manda({ ev: 'estado', s: e.data }); },
+        onError: function (e) { manda({ ev: 'error', c: e.data }); }
+      } });
+  };
+  window.addEventListener('message', function (e) {
+    var o; if (e.source !== parent) return;
+    try { o = JSON.parse(e.data); } catch (x) { return; }
+    if (!pl || !o || !o.cmd || !pl.getPlayerState) return;
+    if (o.cmd === 'pausa') pl.pauseVideo();
+    else if (o.cmd === 'sigue') pl.playVideo();
+    else if (o.cmd === 'salta') pl.seekTo(Math.max(0, pl.getCurrentTime() + (+o.s || 0)), true);
+    else if (o.cmd === 'para') pl.stopVideo();
+    else if (o.cmd === 'info') manda({ ev: 'info', t: pl.getCurrentTime(), d: pl.getDuration(), s: pl.getPlayerState() });
+  });
+  if (!v) { manda({ ev: 'error', c: 'sin-id' }); return; }
+  var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+  s.onerror = function () { manda({ ev: 'error', c: 'sin-red' }); };
+  document.head.appendChild(s);
+})();
+</script>
+</body>
+</html>
